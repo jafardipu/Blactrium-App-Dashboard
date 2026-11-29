@@ -1,165 +1,58 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import { logout, setUser } from "../features/authSlice";
+import type {
+  BaseQueryFn,
+  FetchArgs,
+  FetchBaseQueryError,
+} from "@reduxjs/toolkit/query";
+import { logout } from "../features/authSlice";
 import { tagTypesList } from "../tagTypes";
-import Cookies from "js-cookie";
-import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/utils/authCookies";
+import { redirectToExpiredLogin, refreshSession } from "@/utils/authSession";
 
-type RefreshResult = {
-  ok: boolean;
-  accessToken: string | null;
-};
-
+// The admin session lives in httpOnly cookies sent via `credentials: "include"`.
+// Only the password-recovery flow authenticates with a bearer token.
 const baseQuery = fetchBaseQuery({
   baseUrl: process.env.NEXT_PUBLIC_BASE_URL,
   credentials: "include",
-  prepareHeaders: (headers, { getState }) => {
-    const otpToken = sessionStorage.getItem("otpToken");
-    const forgotPasswordToken = sessionStorage.getItem("forgotPasswordToken");
-    const token =
-      Cookies.get(ACCESS_TOKEN_COOKIE) ||
-      (getState() as any).auth.token ||
-      null;
+  prepareHeaders: (headers) => {
+    const recoveryToken =
+      sessionStorage.getItem("otpToken") ||
+      sessionStorage.getItem("forgotPasswordToken");
 
-    if (otpToken) {
-      headers.set("authorization", `Bearer ${otpToken}`);
-    } else if (forgotPasswordToken) {
-      headers.set("authorization", `Bearer ${forgotPasswordToken}`);
-    } else if (token) {
-      headers.set("authorization", `Bearer ${token}`);
+    if (recoveryToken) {
+      headers.set("authorization", `Bearer ${recoveryToken}`);
     }
 
     return headers;
   },
 });
 
-const AUTH_SKIP_REFRESH = [
-  "/admin/auth/login",
-  "/admin/auth/refresh",
-  "/auth/recover",
-];
+const SKIP_REFRESH = ["/admin/auth/login", "/admin/auth/refresh", "/auth/recover"];
 
-const shouldSkipRefresh = (args: any) => {
-  const url = typeof args === "string" ? args : args?.url;
-  if (!url) return false;
-  return AUTH_SKIP_REFRESH.some((path) => url.includes(path));
+const shouldSkipRefresh = (args: string | FetchArgs) => {
+  const url = typeof args === "string" ? args : args.url;
+  return SKIP_REFRESH.some((path) => url.includes(path));
 };
 
-const getAccessToken = (payload: any) =>
-  payload?.data?.accessToken ||
-  payload?.data?.token ||
-  payload?.accessToken ||
-  payload?.token ||
-  null;
-
-const getRefreshToken = (payload: any) =>
-  payload?.data?.refreshToken || payload?.refreshToken || null;
-
-const isAuthError = (result: any) => {
-  const status = result?.error?.status;
-  const dataStatus = result?.error?.data?.status;
-  const message = String(
-    result?.error?.data?.message || result?.error?.data?.error || "",
-  ).toLowerCase();
-
-  // Only session/auth expiry should trigger refresh+logout.
-  // 403 (forbidden) must not log the admin out.
-  return (
-    status === 401 ||
-    dataStatus === 401 ||
-    message.includes("unauthorized") ||
-    message.includes("jwt expired") ||
-    message.includes("token expired") ||
-    message.includes("invalid token") ||
-    message.includes("session expired")
-  );
-};
-
-let refreshPromise: Promise<RefreshResult> | null = null;
-
-const refreshAccessToken = async (api: any): Promise<RefreshResult> => {
-  try {
-    const refreshToken = Cookies.get(REFRESH_TOKEN_COOKIE);
-
-    const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/admin/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...(refreshToken ? { Authorization: `Bearer ${refreshToken}` } : {}),
-      },
-      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
-    });
-
-    const data = await res.json().catch(() => ({}));
-    const accessToken = getAccessToken(data);
-    const nextRefreshToken = getRefreshToken(data) || refreshToken || undefined;
-
-    if (!res.ok) {
-      api.dispatch(logout());
-      return { ok: false, accessToken: null };
-    }
-
-    if (accessToken) {
-      const user = api.getState().auth.user;
-      api.dispatch(
-        setUser({
-          user,
-          token: accessToken,
-          refreshToken: nextRefreshToken,
-        }),
-      );
-      return { ok: true, accessToken };
-    }
-
-    // Refresh succeeded via Set-Cookie only
-    return { ok: true, accessToken: Cookies.get(ACCESS_TOKEN_COOKIE) || null };
-  } catch (error) {
-    console.error("Refresh token error:", error);
-    api.dispatch(logout());
-    return { ok: false, accessToken: null };
-  }
-};
-
-const withAuthHeader = (args: any, accessToken: string | null) => {
-  if (!accessToken) return args;
-
-  if (typeof args === "string") {
-    return {
-      url: args,
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-      },
-    };
-  }
-
-  return {
-    ...args,
-    headers: {
-      ...(args.headers || {}),
-      authorization: `Bearer ${accessToken}`,
-    },
-  };
-};
-
-const baseQueryWithRefreshToken = async (args: any, api: any, extraOptions: any) => {
+// 401 = access token missing/expired: refresh once and retry.
+// Only a rejected refresh ends the session; 403 and network errors never log the admin out.
+const baseQueryWithRefresh: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
   let result = await baseQuery(args, api, extraOptions);
 
-  if (isAuthError(result) && !shouldSkipRefresh(args)) {
-    if (!refreshPromise) {
-      refreshPromise = refreshAccessToken(api).finally(() => {
-        refreshPromise = null;
-      });
-    }
+  if (result.error?.status !== 401 || shouldSkipRefresh(args)) {
+    return result;
+  }
 
-    const refreshed = await refreshPromise;
+  const outcome = await refreshSession();
 
-    if (refreshed.ok) {
-      result = await baseQuery(
-        withAuthHeader(args, refreshed.accessToken),
-        api,
-        extraOptions,
-      );
-    }
+  if (outcome === "refreshed") {
+    result = await baseQuery(args, api, extraOptions);
+  } else if (outcome === "expired") {
+    api.dispatch(logout());
+    redirectToExpiredLogin();
   }
 
   return result;
@@ -167,7 +60,7 @@ const baseQueryWithRefreshToken = async (args: any, api: any, extraOptions: any)
 
 export const baseApi = createApi({
   reducerPath: "baseApi",
-  baseQuery: baseQueryWithRefreshToken,
+  baseQuery: baseQueryWithRefresh,
   tagTypes: tagTypesList,
   endpoints: () => ({}),
 });

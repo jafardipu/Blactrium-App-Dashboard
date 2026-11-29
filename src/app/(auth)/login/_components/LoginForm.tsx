@@ -2,8 +2,6 @@
 import AnimatedArrow from "@/components/animatedArrows/AnimatedArrow";
 import { handleApiError } from "@/utils/handleApiError";
 import { useLoginMutation } from "@/redux/api/authApi";
-import { setUser } from "@/redux/features/authSlice";
-import { useAppDispatch } from "@/redux/hooks";
 import type { FormProps } from "antd";
 import { Button, Checkbox, Form, Input, Flex } from "antd";
 import Link from "next/link";
@@ -18,36 +16,23 @@ type FieldType = {
 
 const LoginForm = () => {
   const [login, { isLoading }] = useLoginMutation();
-  const dispatch = useAppDispatch();
   const router = useRouter();
 
   const onFinish: FormProps<FieldType>["onFinish"] = async (values) => {
     try {
-      const rememberMe = Boolean(values?.remember);
-      const userData: any = {
+      // The backend sets the session as httpOnly cookies; rememberMe controls their lifetime.
+      await login({
         email: values?.email,
         password: values?.password,
-        rememberMe,
-      };
-      const res = await login(userData).unwrap();
-      const payload = res?.data ?? res;
-      const token = payload?.accessToken || payload?.token;
-      const refreshToken = payload?.refreshToken;
-      const user = payload?.user ?? null;
+        rememberMe: Boolean(values?.remember),
+      }).unwrap();
 
-      if (token) {
-        dispatch(
-          setUser({
-            user,
-            token,
-            refreshToken,
-            rememberMe,
-          }),
-        );
-      }
+      // A leftover password-recovery token would otherwise be sent as the bearer token.
+      sessionStorage.removeItem("otpToken");
+      sessionStorage.removeItem("forgotPasswordToken");
 
-      router.push("/");
       toast.success("Login successful");
+      router.replace("/admin/dashboard");
     } catch (error) {
       handleApiError(error);
     }
@@ -56,7 +41,7 @@ const LoginForm = () => {
   return (
     <Form
       name="basic"
-      initialValues={{ remember: true }}
+      initialValues={{ remember: false }}
       onFinish={onFinish}
       autoComplete="off"
       layout="vertical"
@@ -94,11 +79,14 @@ const LoginForm = () => {
         />
       </Form.Item>
 
-      <Form.Item<FieldType> name="remember" valuePropName="checked">
+      <Form.Item>
         <Flex justify="space-between" align="center">
-          <Checkbox>
-            <p className=" font-semibold text-[#696767]">Remember me</p>
-          </Checkbox>
+          {/* The named Form.Item must wrap the Checkbox directly to bind `checked`. */}
+          <Form.Item<FieldType> name="remember" valuePropName="checked" noStyle>
+            <Checkbox>
+              <p className=" font-semibold text-[#696767]">Remember me</p>
+            </Checkbox>
+          </Form.Item>
           <Link href={"/forget-password"} style={{ textDecoration: "" }}>
             <p className="font-semibold text-[#091A72]">Forgot Password?</p>
           </Link>

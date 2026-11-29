@@ -1,12 +1,20 @@
 "use client";
 
-import { useUpdateCountryStatusMutation } from "@/redux/api/country";
-import { TCountry } from "@/types";
-import { Success_model } from "@/lib/utils";
-import { handleApiError } from "@/utils/handleApiError";
+import {
+  TCountryListArgs,
+  useUpdateCountryAudienceMutation,
+} from "@/redux/api/country";
+import { TCountry, TCountryAudience } from "@/types";
+import { firstErrorMessage } from "@/utils/handleApiError";
 import DataTable from "@/utils/DataTable";
-import { Switch, TableProps } from "antd";
+import { Switch, TableProps, Tag } from "antd";
 import { useState } from "react";
+import { toast } from "sonner";
+
+export const AUDIENCE_LABELS: Record<TCountryAudience, string> = {
+  user: "users",
+  "business-owner": "business owners",
+};
 
 type CountryRow = TCountry & { id: string };
 
@@ -28,30 +36,52 @@ function CountryFlag({ src, alt }: { src?: string | null; alt: string }) {
   );
 }
 
+const isEnabledFor = (country: TCountry, audience: TCountryAudience) =>
+  audience === "user"
+    ? Boolean(country.enabledForUsers)
+    : Boolean(country.enabledForBusinessOwners);
+
 export default function CountryManagementTable({
   countries,
+  audience,
+  listArgs,
   loading = false,
+  selectedIds,
+  onSelectionChange,
 }: {
   countries: TCountry[];
+  audience: TCountryAudience;
+  listArgs: TCountryListArgs;
   loading?: boolean;
+  selectedIds: string[];
+  onSelectionChange: (ids: string[]) => void;
 }) {
-  const [updateCountryStatus] = useUpdateCountryStatusMutation();
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updateCountryAudience] = useUpdateCountryAudienceMutation();
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const otherAudience: TCountryAudience =
+    audience === "user" ? "business-owner" : "user";
+  const otherLabel = audience === "user" ? "Business owners" : "Users";
 
-  const handleStatusChange = async (country: TCountry, status: boolean) => {
+  // The cache is updated optimistically and reverted on error (see updateCountryAudience).
+  const handleToggle = async (country: TCountry, enabled: boolean) => {
+    setPendingIds((ids) => [...ids, country._id]);
     try {
-      setUpdatingId(country._id);
-      await updateCountryStatus({
+      const res = await updateCountryAudience({
         id: country._id,
-        status,
+        audience,
+        enabled,
+        listArgs,
       }).unwrap();
-      // Success_model({
-      //   title: status ? "Country activated" : "Country deactivated",
-      // });
+      toast.success(
+        res.message ||
+          `${country.countryName} ${enabled ? "enabled" : "disabled"} for ${
+            AUDIENCE_LABELS[audience]
+          }`,
+      );
     } catch (error) {
-      handleApiError(error);
+      toast.error(firstErrorMessage(error));
     } finally {
-      setUpdatingId(null);
+      setPendingIds((ids) => ids.filter((id) => id !== country._id));
     }
   };
 
@@ -76,27 +106,42 @@ export default function CountryManagementTable({
       dataIndex: "countryCode",
     },
     {
-      title: "Status",
-      dataIndex: "status",
-      render: (status: boolean) => (
-        <p className={status ? "text-[#4BB54B]" : "text-[#FF4848]"}>
-          {status ? "Active" : "Inactive"}
-        </p>
-      ),
-    },
-    {
-      title: "Action",
-      dataIndex: "action",
+      title: "Available",
+      dataIndex: "enabled",
       render: (_, record) => (
         <Switch
-          checked={record.status}
-          loading={updatingId === record._id}
-          disabled={updatingId === record._id}
-          onChange={(checked) => handleStatusChange(record, checked)}
+          checked={record.enabled ?? isEnabledFor(record, audience)}
+          loading={pendingIds.includes(record._id)}
+          disabled={pendingIds.includes(record._id)}
+          onChange={(checked) => handleToggle(record, checked)}
         />
       ),
     },
+    {
+      title: otherLabel,
+      dataIndex: "otherAudience",
+      render: (_, record) => {
+        const otherEnabled = isEnabledFor(record, otherAudience);
+
+        return (
+          <Tag color={otherEnabled ? "green" : "default"} className='!m-0'>
+            {otherLabel}: {otherEnabled ? "on" : "off"}
+          </Tag>
+        );
+      },
+    },
   ];
 
-  return <DataTable columns={columns} data={rows} loading={loading} pagination={false} />;
+  return (
+    <DataTable
+      columns={columns}
+      data={rows}
+      loading={loading}
+      pagination={false}
+      rowSelection={{
+        selectedRowKeys: selectedIds,
+        onChange: (keys) => onSelectionChange(keys as string[]),
+      }}
+    />
+  );
 }

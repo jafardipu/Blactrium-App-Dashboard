@@ -1,5 +1,6 @@
 
 import CategoryList from "./_components/CategoryList/CategoryList";
+import ExpiredSubscriptionsCard from "./_components/ExpiredSubscriptionsCard";
 import PlatformAnalyticsChart from "./_components/platformAnalytics/PlatformAnalyticsChart";
 import RecentlyUser from "./_components/RecentlyUser";
 import StatContainer from "./_components/StatContainer";
@@ -15,6 +16,7 @@ const DashboardPage = () => {
         </div>
         <CategoryList />
       </div>
+      <ExpiredSubscriptionsCard />
       <RecentlyUser />
     </div>
   );

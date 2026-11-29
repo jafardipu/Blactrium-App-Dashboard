@@ -20,7 +20,7 @@ const getErrorBody = (error: unknown): ApiErrorBody | undefined => {
   return error as ApiErrorBody;
 };
 
-const firstErrorMessage = (error: unknown): string => {
+export const firstErrorMessage = (error: unknown): string => {
   const body = getErrorBody(error);
   const firstError = body?.errors?.[0];
 

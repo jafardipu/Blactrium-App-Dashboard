@@ -1,7 +1,8 @@
 "use client";
 
-import { Empty, Input, Popconfirm, Select, Skeleton, TableProps } from "antd";
+import { Empty, Input, Popconfirm, Select, Skeleton, TableProps, Tag } from "antd";
 import UserDetails from "@/components/(adminDashboard)/user/UserDetails";
+import SubscriptionStatusTag from "@/components/shared/SubscriptionStatusTag";
 import UserAvatar from "@/components/shared/UserAvatar";
 import CopyableId from "@/components/shared/CopyableId";
 import DataTable from "@/utils/DataTable";
@@ -19,7 +20,7 @@ import {
   useUpdateUserStatusMutation,
 } from "@/redux/api/usersApi";
 import { TAdminUser } from "@/types";
-import { Success_model, cn } from "@/lib/utils";
+import { Success_model, cn, formatDate } from "@/lib/utils";
 import { handleApiError } from "@/utils/handleApiError";
 
 type UserRole = "user" | "business-owner";
@@ -32,37 +33,27 @@ const SUBSCRIPTION_FILTERS = [
   { value: "all", label: "All" },
   { value: "active", label: "Active" },
   { value: "trial", label: "Trial" },
-  { value: "expired", label: "Expired (deactivated)" },
+  { value: "expired", label: "Expired" },
   { value: "cancelled", label: "Cancelled" },
   { value: "billing_issue", label: "Billing issue" },
   { value: "none", label: "No subscription" },
 ] as const;
 
-const formatSubscriptionLabel = (status?: string | null) => {
-  if (!status) return null;
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-};
-
-const formatSubscriptionDate = (value?: string | null) =>
-  value ? moment(value).format("D MMM YYYY") : null;
-
 function SubscriptionCell({ user }: { user: TAdminUser }) {
-  const isDeactivated = user.deactivationReason === "subscription_expired";
   const status = user.subscriptionStatus;
-  const expiresAt = formatSubscriptionDate(user.subscriptionExpiresAt);
-  const deactivatedAt = formatSubscriptionDate(user.deactivatedAt);
 
-  if (isDeactivated) {
+  if (user.deactivationReason === "subscription_expired") {
+    const deactivatedAt = formatDate(user.deactivatedAt);
+
     return (
-      <div className='space-y-0.5'>
-        <p className='font-semibold text-[#FF4848]'>
+      <div className='space-y-1'>
+        <Tag color='red' className='!m-0'>
           Deactivated - subscription expired
-        </p>
+        </Tag>
         {deactivatedAt ? (
-          <p className='text-xs text-[#93A4B0]'>Expired on {deactivatedAt}</p>
+          <p className='text-xs text-[#93A4B0]'>
+            {user.planTier ? `${user.planTier} · ` : ""}Expired on {deactivatedAt}
+          </p>
         ) : null}
       </div>
     );
@@ -72,23 +63,21 @@ function SubscriptionCell({ user }: { user: TAdminUser }) {
     return <span className='text-[#93A4B0]'>—</span>;
   }
 
-  const label = formatSubscriptionLabel(status);
-  const isExpired = status === "expired";
-  const dateLine = expiresAt
-    ? isExpired
-      ? `Expired on ${expiresAt}`
-      : `Ends on ${expiresAt}`
-    : null;
+  const expiresAt = formatDate(user.subscriptionExpiresAt);
 
   return (
-    <div className='space-y-0.5'>
-      <p className='font-semibold text-white'>
-        {label}
+    <div className='space-y-1'>
+      <div className='flex items-center gap-2'>
         {user.planTier ? (
-          <span className='font-normal text-[#93A4B0]'> · {user.planTier}</span>
+          <span className='font-semibold text-white capitalize'>{user.planTier}</span>
         ) : null}
-      </p>
-      {dateLine ? <p className='text-xs text-[#93A4B0]'>{dateLine}</p> : null}
+        <SubscriptionStatusTag status={status} />
+      </div>
+      {expiresAt ? (
+        <p className='text-xs text-[#93A4B0]'>
+          {status === "expired" ? "Expired on" : "Ends on"} {expiresAt}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -129,10 +118,12 @@ const UserTable = ({ role }: UserTableProps) => {
     });
   }, [debouncedSearch, search, updateParams]);
 
+  // role "user" hides business owners, so widen to every non-admin role while
+  // filtering by subscription. The Business Owners tab already includes them.
   const queryParams: Record<string, string | number> = {
     page,
     limit,
-    role,
+    role: subscriptionStatus !== "all" && role === "user" ? "all" : role,
   };
 
   if (search) {

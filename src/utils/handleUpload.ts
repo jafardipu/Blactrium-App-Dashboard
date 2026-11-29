@@ -1,5 +1,4 @@
-import Cookies from "js-cookie";
-import { ACCESS_TOKEN_COOKIE } from "./authCookies";
+import { redirectToExpiredLogin, refreshSession } from "./authSession";
 
 type UploadResponse = {
   success?: boolean;
@@ -9,20 +8,29 @@ type UploadResponse = {
   };
 };
 
+const uploadImage = (formData: FormData) =>
+  fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/image`, {
+    method: "POST",
+    credentials: "include",
+    body: formData,
+  });
+
 export const handleUpload = async (file: File): Promise<string> => {
   const formData = new FormData();
   formData.append("image", file);
 
-  const token = Cookies.get(ACCESS_TOKEN_COOKIE);
+  let res = await uploadImage(formData);
 
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/image`, {
-    method: "POST",
-    credentials: "include",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: formData,
-  });
+  if (res.status === 401) {
+    const outcome = await refreshSession();
+    if (outcome === "refreshed") {
+      res = await uploadImage(formData);
+    } else if (outcome === "expired") {
+      redirectToExpiredLogin();
+    }
+  }
 
-  const payload = (await res.json()) as UploadResponse;
+  const payload = (await res.json().catch(() => ({}))) as UploadResponse;
   const imageUrl = payload?.data?.imageUrl;
 
   if (!res.ok || !imageUrl) {

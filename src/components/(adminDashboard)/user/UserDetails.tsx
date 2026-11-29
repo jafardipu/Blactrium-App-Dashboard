@@ -9,19 +9,12 @@ import { RiCloseLargeLine } from "react-icons/ri";
 import UserAvatar from "@/components/shared/UserAvatar";
 import CopyableId from "@/components/shared/CopyableId";
 import { useGetUserByIdQuery } from "@/redux/api/usersApi";
+import SubscriptionStatusTag from "@/components/shared/SubscriptionStatusTag";
 
 type TPropsType = {
   open: boolean;
   setOpen: (collapsed: boolean) => void;
   userId?: string | null;
-};
-
-const formatStatusLabel = (status?: string | null) => {
-  if (!status) return "N/A";
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
 };
 
 const DetailRow = ({
@@ -323,14 +316,12 @@ const UserDetails = ({ open, setOpen, userId }: TPropsType) => {
                 <div className='rounded-xl border border-[#FFFFFF33]/[0.2] mx-2 mb-3 overflow-hidden'>
                   <DetailRow
                     label='Status'
-                    value={formatStatusLabel(
-                      subscription.status || user.subscriptionStatus,
-                    )}
+                    value={
+                      <SubscriptionStatusTag
+                        status={subscription.status || user.subscriptionStatus}
+                      />
+                    }
                     striped
-                    valueClassName={cn(
-                      "capitalize",
-                      isSubscriptionDeactivated && "text-[#FF4848]",
-                    )}
                   />
                   <DetailRow
                     label='Plan'
@@ -375,11 +366,15 @@ const UserDetails = ({ open, setOpen, userId }: TPropsType) => {
                           : "N/A"
                     }
                   />
+                  <DetailRow
+                    label='Max Businesses'
+                    value={subscription.maxBusinessAllowed ?? "N/A"}
+                    striped
+                  />
                   {isSubscriptionDeactivated ? (
                     <DetailRow
                       label='Deactivated'
                       value={deactivatedAt || "N/A"}
-                      striped
                       valueClassName='text-[#FF4848]'
                     />
                   ) : null}

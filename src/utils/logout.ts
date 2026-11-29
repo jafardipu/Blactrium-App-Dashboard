@@ -2,14 +2,16 @@ import { clearAuthCookiesAction } from "@/actions/auth";
 import { AppDispatch, persistor } from "@/redux/store";
 import { logout } from "@/redux/features/authSlice";
 import { baseApi } from "@/redux/api/baseApi";
-import { clearClientAuthCookies } from "./authCookies";
 
 export const performLogout = async (dispatch: AppDispatch) => {
-  // Remove cookies via next/headers cookieStore (server action)
-  await clearAuthCookiesAction();
+  // Revoke the tokens on the backend (best effort).
+  await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/admin/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  }).catch(() => undefined);
 
-  // Also clear any client-readable copies
-  clearClientAuthCookies();
+  // httpOnly cookies can only be removed server-side.
+  await clearAuthCookiesAction();
 
   dispatch(logout());
   dispatch(baseApi.util.resetApiState());

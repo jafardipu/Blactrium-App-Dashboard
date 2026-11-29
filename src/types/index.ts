@@ -520,6 +520,7 @@ export type TDashboardData = {
   platformAnalytics: number[];
   categoryList: TDashboardCategory[];
   newUsers: TDashboardNewUser[];
+  expiredSubscriptionAccounts?: TExpiredSubscriptionAccount[];
 };
 
 export type TProductCategory = {
@@ -550,6 +551,38 @@ export type TAdminUserSubscription = {
   platform?: string | null;
   purchasedAt?: string | null;
   expiresAt?: string | null;
+  maxBusinessAllowed?: number | null;
+};
+
+/** Row from GET /admin/subscriptions/expired and dashboard `expiredSubscriptionAccounts`. */
+export type TExpiredSubscriptionAccount = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string | null;
+  accountStatus: string;
+  role: string;
+  avatar?: string | null;
+  subscriptionStatus: "expired";
+  planTier?: string | null;
+  subscriptionExpiresAt?: string | null;
+  deactivationReason: "subscription_expired" | null;
+  deactivatedAt?: string | null;
+  businessProfile: {
+    id: string;
+    businessName: string;
+    status?: string | null;
+    avatar?: string | null;
+  } | null;
+  subscription: TAdminUserSubscription | null;
+};
+
+export type TPaginationMeta = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 };
 
 export type TAdminUser = {
@@ -595,6 +628,9 @@ export type TAdminProfile = {
   fcmToken?: string | null;
 };
 
+/** Sign-up audiences; each country is enabled/disabled per audience independently. */
+export type TCountryAudience = "user" | "business-owner";
+
 export type TCountry = {
   _id: string;
   countryName: string;
@@ -602,8 +638,18 @@ export type TCountry = {
   status: boolean;
   role?: string[];
   flag?: string | null;
+  enabledForUsers?: boolean;
+  enabledForBusinessOwners?: boolean;
+  /** Only present when the list is requested with `audience`: enabled for that audience. */
+  enabled?: boolean;
   createdAt?: string;
   updatedAt?: string;
+};
+
+export type TCountryListMeta = TPaginationMeta & {
+  audience: TCountryAudience;
+  /** Respects `search` but not the `enabled` filter. */
+  counts: { all: number; enabled: number; disabled: number };
 };
 
 export type TCategory = {

@@ -12,6 +12,8 @@ interface DataTableProps<T> {
   loading?: boolean;
   pagination?: boolean;
   onPageChange?: (page: number, pageSize: number) => void;
+  /** Checkbox selection; rows need a stable `id`. */
+  rowSelection?: TableProps<T>["rowSelection"];
 }
 
 const DataTable = <T extends object>({
@@ -21,6 +23,7 @@ const DataTable = <T extends object>({
   total,
   loading = false,
   pagination = true,
+  rowSelection,
 }: DataTableProps<T>) => {
   const updateParams = useUpdateSearchParams();
   const page = useSearchParams()?.get("page") || "1";
@@ -29,6 +32,7 @@ const DataTable = <T extends object>({
       columns={columns}
       dataSource={data}
       loading={loading}
+      rowSelection={rowSelection}
       rowKey={(record) => (record as any).id || Math.random()} // prevent key warnings
       pagination={
         pagination

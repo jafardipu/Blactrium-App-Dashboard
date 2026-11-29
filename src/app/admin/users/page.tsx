@@ -2,6 +2,8 @@
 
 import { Tabs } from "antd";
 import UserTable from "./_component/UserTable";
+import DeactivatedAccountsTable from "./_component/DeactivatedAccountsTable";
+import DeactivatedNavLabel from "@/components/(adminDashboard)/layout/DeactivatedNavLabel";
 import { useSearchParams } from "next/navigation";
 import { useUpdateSearchParams } from "@/hooks/useUpdateSearchParams";
 
@@ -10,16 +12,21 @@ const ROLE_TABS = [
   { key: "business-owner", label: "Business Owners" },
 ] as const;
 
+// Accounts whose subscription expired; linked as /admin/users?role=deactivated.
+const DEACTIVATED_TAB = "deactivated";
+
 export default function UsersPage() {
   const searchParams = useSearchParams();
   const updateParams = useUpdateSearchParams();
   const roleParam = searchParams.get("role");
-  const activeRole =
-    roleParam === "business-owner" || roleParam === "user" ? roleParam : "user";
+  const activeTab =
+    roleParam === "business-owner" || roleParam === DEACTIVATED_TAB
+      ? roleParam
+      : "user";
 
   return (
     <Tabs
-      activeKey={activeRole}
+      activeKey={activeTab}
       destroyInactiveTabPane
       onChange={(key) =>
         updateParams({
@@ -28,11 +35,18 @@ export default function UsersPage() {
           search: null,
         })
       }
-      items={ROLE_TABS.map((tab) => ({
-        key: tab.key,
-        label: tab.label,
-        children: <UserTable role={tab.key} />,
-      }))}
+      items={[
+        ...ROLE_TABS.map((tab) => ({
+          key: tab.key,
+          label: tab.label,
+          children: <UserTable role={tab.key} />,
+        })),
+        {
+          key: DEACTIVATED_TAB,
+          label: <DeactivatedNavLabel />,
+          children: <DeactivatedAccountsTable />,
+        },
+      ]}
     />
   );
 }

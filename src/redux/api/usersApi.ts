@@ -18,6 +18,15 @@ const usersApi = baseApi.injectEndpoints({
       }),
       providesTags: [tagTypes.user],
     }),
+    // Accounts whose subscription expired (account itself stays active).
+    getExpiredSubscriptionAccounts: builder.query({
+      query: (params) => ({
+        url: "/admin/subscriptions/expired",
+        method: "GET",
+        params,
+      }),
+      providesTags: [tagTypes.users],
+    }),
     updateUserStatus: builder.mutation({
       query: ({ id, status }: { id: string; status: "blocked" | "active" }) => ({
         url: `/admin/users/${id}/status`,
@@ -39,6 +48,7 @@ const usersApi = baseApi.injectEndpoints({
 export const {
   useGetUsersQuery,
   useGetUserByIdQuery,
+  useGetExpiredSubscriptionAccountsQuery,
   useUpdateUserStatusMutation,
   useDeleteUserMutation,
 } = usersApi;
