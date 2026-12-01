@@ -1,13 +1,15 @@
 "use client";
 
-import { Empty, Input, Popconfirm, Select, Skeleton, TableProps, Tag } from "antd";
+import { Button, Empty, Input, Popconfirm, Select, Skeleton, TableProps, Tag } from "antd";
 import UserDetails from "@/components/(adminDashboard)/user/UserDetails";
 import SubscriptionStatusTag from "@/components/shared/SubscriptionStatusTag";
 import UserAvatar from "@/components/shared/UserAvatar";
 import CopyableId from "@/components/shared/CopyableId";
 import DataTable from "@/utils/DataTable";
 import PaginationSection from "@/components/shared/PaginationSection";
-import { Eye, Trash2 } from "lucide-react";
+import { Download, Eye, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { downloadApiFile } from "@/utils/downloadApiFile";
 import moment from "moment";
 import { useEffect, useState } from "react";
 import { CgUnblock } from "react-icons/cg";
@@ -27,6 +29,12 @@ type UserRole = "user" | "business-owner";
 
 type UserTableProps = {
   role: UserRole;
+};
+
+// Full export of every account for the role (no filters, no limit), built by the backend.
+const EXPORT_FILE_NAMES: Record<UserRole, string> = {
+  user: "users_data.xlsx",
+  "business-owner": "business_owners_data.xlsx",
 };
 
 const SUBSCRIPTION_FILTERS = [
@@ -90,6 +98,20 @@ const UserTable = ({ role }: UserTableProps) => {
   const [updateUserStatus, { isLoading: isUpdatingStatus }] =
     useUpdateUserStatusMutation();
   const [deleteUser, { isLoading: isDeleting }] = useDeleteUserMutation();
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExport = async () => {
+    const fileName = EXPORT_FILE_NAMES[role];
+    setIsExporting(true);
+    try {
+      await downloadApiFile(`/admin/users/export?role=${role}`, fileName);
+      toast.success(`Downloaded ${fileName}`);
+    } catch (error) {
+      handleApiError(error);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const page = Number(searchParams.get("page") || 1);
   const limit = Number(searchParams.get("limit") || 10);
@@ -360,6 +382,14 @@ const UserTable = ({ role }: UserTableProps) => {
             onChange={(e) => setSearchValue(e.target.value)}
             onSearch={(value) => setSearchValue(value)}
           />
+          <Button
+            size='large'
+            icon={<Download size={16} />}
+            loading={isExporting}
+            onClick={handleExport}
+          >
+            {isExporting ? "Exporting..." : "Export to Excel"}
+          </Button>
         </div>
       </div>
       <div className='rounded-2xl'>

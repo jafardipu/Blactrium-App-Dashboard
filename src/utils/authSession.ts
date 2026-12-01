@@ -29,3 +29,16 @@ export const refreshSession = (): Promise<RefreshOutcome> => {
 export const redirectToExpiredLogin = () => {
   window.location.replace("/login?session=expired");
 };
+
+// For plain fetch calls outside RTK Query (uploads, file downloads): one refresh + retry on 401.
+export const fetchWithSession = async (url: string, init: RequestInit = {}) => {
+  const request = () => fetch(url, { ...init, credentials: "include" });
+
+  const res = await request();
+  if (res.status !== 401) return res;
+
+  const outcome = await refreshSession();
+  if (outcome === "refreshed") return request();
+  if (outcome === "expired") redirectToExpiredLogin();
+  return res;
+};
