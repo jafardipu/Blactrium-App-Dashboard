@@ -1,8 +1,9 @@
 "use client";
 
-import { Empty, Input, Skeleton, TableProps, Tag } from "antd";
-import { Eye } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Button, Empty, Input, Skeleton, TableProps, Tag, Tooltip } from "antd";
+import { Download, Eye } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import UserDetails from "@/components/(adminDashboard)/user/UserDetails";
 import UserAvatar from "@/components/shared/UserAvatar";
@@ -14,6 +15,10 @@ import { useGetExpiredSubscriptionAccountsQuery } from "@/redux/api/usersApi";
 import { TExpiredSubscriptionAccount, TPaginationMeta } from "@/types";
 import { formatDate } from "@/lib/utils";
 import { firstErrorMessage } from "@/utils/handleApiError";
+import { downloadApiFile } from "@/utils/downloadApiFile";
+
+const EXPORT_PATH = "/admin/subscriptions/expired/export";
+const EXPORT_FILE_NAME = "deactivated_users_data.xlsx";
 
 const BUSINESS_STATUS_COLORS: Record<string, string> = {
   active: "green",
@@ -61,6 +66,25 @@ const DeactivatedAccountsTable = () => {
 
   const rows = (data?.data ?? []) as TExpiredSubscriptionAccount[];
   const meta = data?.meta as TPaginationMeta | undefined;
+
+  // The export ignores search/pagination: it always downloads every deactivated account.
+  const [isExporting, setIsExporting] = useState(false);
+  const exportingRef = useRef(false);
+
+  const handleExport = async () => {
+    if (exportingRef.current) return;
+    exportingRef.current = true;
+    setIsExporting(true);
+    try {
+      const fileName = await downloadApiFile(EXPORT_PATH, EXPORT_FILE_NAME);
+      toast.success(`Downloaded ${fileName}`);
+    } catch (err) {
+      toast.error(firstErrorMessage(err));
+    } finally {
+      exportingRef.current = false;
+      setIsExporting(false);
+    }
+  };
 
   const columns: TableProps<TExpiredSubscriptionAccount>["columns"] = [
     {
@@ -157,15 +181,28 @@ const DeactivatedAccountsTable = () => {
             until they renew.
           </p>
         </div>
-        <Input.Search
-          placeholder='Search name, email, business or plan'
-          size='large'
-          className='max-w-[320px]'
-          allowClear
-          value={searchValue}
-          onChange={(e) => setSearchValue(e.target.value)}
-          onSearch={(value) => setSearchValue(value)}
-        />
+        <div className='flex flex-wrap items-center gap-2'>
+          <Input.Search
+            placeholder='Search name, email, business or plan'
+            size='large'
+            className='max-w-[320px]'
+            allowClear
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            onSearch={(value) => setSearchValue(value)}
+          />
+          <Tooltip title='Downloads all deactivated accounts. The current search is not applied.'>
+            <Button
+              size='large'
+              icon={<Download size={16} />}
+              loading={isExporting}
+              disabled={isExporting}
+              onClick={handleExport}
+            >
+              {isExporting ? "Preparing export…" : "Export to Excel"}
+            </Button>
+          </Tooltip>
+        </div>
       </div>
 
       <div className='rounded-2xl'>
