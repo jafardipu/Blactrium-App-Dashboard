@@ -8,6 +8,7 @@ import {
   Globe,
   Mail,
   Package,
+  Store,
   ShoppingBag,
   SquareStack,
   Wallet,
@@ -34,6 +35,11 @@ export const navLinks = [
     key: "complains",
     icon: <CircleAlert size={18} />,
     label: <Link href={"/admin/complains"}>Reviews</Link>,
+  },
+  {
+    key: "businesses",
+    icon: <Store size={16} />,
+    label: <Link href={"/admin/businesses"}>Businesses & Shops</Link>,
   },
   {
     key: "products",

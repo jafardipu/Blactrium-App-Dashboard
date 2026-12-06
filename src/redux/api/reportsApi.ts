@@ -54,7 +54,7 @@ const reportsApi = baseApi.injectEndpoints({
           ...(adminNote?.trim() ? { adminNote: adminNote.trim() } : {}),
         },
       }),
-      invalidatesTags: [tagTypes.reports],
+      invalidatesTags: [tagTypes.reports, tagTypes.reviews],
     }),
     deleteReport: builder.mutation({
       query: (id: string) => ({
