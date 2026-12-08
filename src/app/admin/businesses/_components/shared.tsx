@@ -8,10 +8,12 @@ import { TOwnerSummary } from "@/types";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+type ListMeta = { page?: number; limit?: number; total?: number };
+
 type ListResponse<T> =
   | {
-      data?: T[];
-      meta?: { page?: number; limit?: number; total?: number };
+      data?: T[] | { data?: T[]; result?: T[]; meta?: ListMeta };
+      meta?: ListMeta;
     }
   | undefined;
 
@@ -44,13 +46,19 @@ export function useListParams() {
 }
 
 export function readList<T>(data: unknown, page: number, limit: number) {
+  // Accept both `{ data: [...], meta }` and `{ data: { data|result: [...], meta } }`.
   const response = data as ListResponse<T>;
+  const nested = Array.isArray(response?.data) ? undefined : response?.data;
+  const items = Array.isArray(response?.data)
+    ? response.data
+    : nested?.data ?? nested?.result ?? [];
+  const meta = response?.meta ?? nested?.meta;
   return {
-    items: response?.data ?? [],
+    items,
     meta: {
-      page: response?.meta?.page || page,
-      limit: response?.meta?.limit || limit,
-      total: response?.meta?.total || 0,
+      page: meta?.page || page,
+      limit: meta?.limit || limit,
+      total: meta?.total || items.length,
     },
   };
 }
