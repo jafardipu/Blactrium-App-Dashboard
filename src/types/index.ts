@@ -750,6 +750,7 @@ export type TAdminUserDetails = {
 /** Owner summary embedded in business and shop rows. */
 export type TOwnerSummary = {
   _id: string;
+  name?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -759,11 +760,15 @@ export type TOwnerSummary = {
 export type TAdminBusiness = {
   _id: string;
   businessName: string;
+  logo?: string | null;
   avatar?: string | null;
   businessType?: string | null;
   category?: { _id?: string | null; name?: string | null } | null;
   status?: string | null;
   owner?: TOwnerSummary;
+  /** Flat owner fields, if the API sends them instead of `owner`. */
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   /** Directory listings under this profile (plan-limited, e.g. up to 10 on Pro). */
   listingCount?: number;
   /** An owner has at most one shop, so this is 0 or 1. */
@@ -781,6 +786,8 @@ export type TAdminShop = {
   status?: string | null;
   businessProfile?: { _id: string; businessName?: string | null } | null;
   owner?: TOwnerSummary;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   productCount?: number;
   createdAt?: string;
 };
