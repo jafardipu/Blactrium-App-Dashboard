@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import UserDetails from "@/components/(adminDashboard)/user/UserDetails";
 import UserAvatar from "@/components/shared/UserAvatar";
+import AccountStatus from "@/components/shared/AccountStatus";
 import PaginationSection from "@/components/shared/PaginationSection";
 import DataTable from "@/utils/DataTable";
 import { useUpdateSearchParams } from "@/hooks/useUpdateSearchParams";
@@ -135,6 +136,20 @@ const DeactivatedAccountsTable = () => {
       },
     },
     {
+      title: "Status",
+      dataIndex: "accountStatus",
+      render: (_text, record) => (
+        <AccountStatus
+          user={{
+            status: record.accountStatus,
+            subscriptionStatus: record.subscriptionStatus,
+            deactivationReason: record.deactivationReason,
+            deactivatedAt: record.deactivatedAt,
+          }}
+        />
+      ),
+    },
+    {
       title: "Plan",
       dataIndex: "planTier",
       render: (planTier?: string | null) => (
@@ -177,8 +192,8 @@ const DeactivatedAccountsTable = () => {
             Deactivated (subscription expired)
           </h4>
           <p className='text-sm text-[#93A4B0]'>
-            These accounts are still active, but business features are locked
-            until they renew.
+            These accounts are deactivated because their subscription expired.
+            Business features stay locked until they renew.
           </p>
         </div>
         <div className='flex flex-wrap items-center gap-2'>

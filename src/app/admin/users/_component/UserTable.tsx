@@ -3,6 +3,7 @@
 import { Button, Empty, Input, Popconfirm, Select, Skeleton, TableProps, Tag } from "antd";
 import UserDetails from "@/components/(adminDashboard)/user/UserDetails";
 import SubscriptionStatusTag from "@/components/shared/SubscriptionStatusTag";
+import AccountStatus from "@/components/shared/AccountStatus";
 import UserAvatar from "@/components/shared/UserAvatar";
 import CopyableId from "@/components/shared/CopyableId";
 import DataTable from "@/utils/DataTable";
@@ -259,18 +260,7 @@ const UserTable = ({ role }: UserTableProps) => {
     {
       title: "Status",
       dataIndex: "status",
-      render: (text: string) => (
-        <p
-          className={cn(
-            "capitalize font-medium",
-            text?.toLowerCase() === "active" && "text-[#4BB54B]",
-            text?.toLowerCase() === "blocked" && "text-[#FFA36E]",
-            text?.toLowerCase() === "deleted" && "text-[#FF4848]",
-          )}
-        >
-          {text}
-        </p>
-      ),
+      render: (_text, record) => <AccountStatus user={record} />,
     },
     {
       title: "Action",

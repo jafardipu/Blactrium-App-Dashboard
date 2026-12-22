@@ -18,7 +18,7 @@ const usersApi = baseApi.injectEndpoints({
       }),
       providesTags: [tagTypes.user],
     }),
-    // Accounts whose subscription expired (account itself stays active).
+    // Accounts deactivated because their subscription expired.
     getExpiredSubscriptionAccounts: builder.query({
       query: (params) => ({
         url: "/admin/subscriptions/expired",

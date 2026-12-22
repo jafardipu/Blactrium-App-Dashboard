@@ -10,6 +10,7 @@ import UserAvatar from "@/components/shared/UserAvatar";
 import CopyableId from "@/components/shared/CopyableId";
 import { useGetUserByIdQuery } from "@/redux/api/usersApi";
 import SubscriptionStatusTag from "@/components/shared/SubscriptionStatusTag";
+import AccountStatus from "@/components/shared/AccountStatus";
 
 type TPropsType = {
   open: boolean;
@@ -176,14 +177,8 @@ const UserDetails = ({ open, setOpen, userId }: TPropsType) => {
               <DetailRow label='Role' value={user.role} valueClassName='capitalize' />
               <DetailRow
                 label='Status'
-                value={user.status}
+                value={<AccountStatus user={user} />}
                 striped
-                valueClassName={cn(
-                  "capitalize",
-                  user.status?.toLowerCase() === "active"
-                    ? "text-green-500"
-                    : "text-red-500",
-                )}
               />
               <DetailRow
                 label='Verified'

@@ -513,6 +513,9 @@ export type TDashboardNewUser = {
   joinDate: string;
   status: string;
   avatar: string;
+  subscriptionStatus?: TAdminSubscriptionStatus | string | null;
+  deactivationReason?: "subscription_expired" | string | null;
+  deactivatedAt?: string | null;
 };
 
 export type TDashboardData = {

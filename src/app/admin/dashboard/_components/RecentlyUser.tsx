@@ -2,6 +2,7 @@
 import { Empty, Popconfirm, Skeleton, TableProps } from "antd";
 import UserDetails from "@/components/(adminDashboard)/user/UserDetails";
 import UserAvatar from "@/components/shared/UserAvatar";
+import AccountStatus from "@/components/shared/AccountStatus";
 import DataTable from "@/utils/DataTable";
 import { Eye, Trash2 } from "lucide-react";
 import moment from "moment";
@@ -81,18 +82,7 @@ const RecentlyUser = () => {
     {
       title: "Status",
       dataIndex: "status",
-      render: (text: string) => (
-        <p
-          className={cn(
-            "capitalize font-medium",
-            text?.toLowerCase() === "active" && "text-[#4BB54B]",
-            text?.toLowerCase() === "blocked" && "text-[#FFA36E]",
-            text?.toLowerCase() === "deleted" && "text-[#FF4848]",
-          )}
-        >
-          {text}
-        </p>
-      ),
+      render: (_text, record) => <AccountStatus user={record} />,
     },
     {
       title: "Action",
