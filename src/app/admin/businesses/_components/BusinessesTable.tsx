@@ -3,17 +3,22 @@
 import CopyableId from "@/components/shared/CopyableId";
 import PaginationSection from "@/components/shared/PaginationSection";
 import { Success_model } from "@/lib/utils";
+import { useUpdateSearchParams } from "@/hooks/useUpdateSearchParams";
 import {
   useDeleteAdminBusinessMutation,
   useGetAdminBusinessesQuery,
+  useGetBusinessVisibilityQuery,
 } from "@/redux/api/businessesApi";
 import { TAdminBusiness } from "@/types";
 import DataTable from "@/utils/DataTable";
 import { handleApiError } from "@/utils/handleApiError";
-import { Empty, Input, Popconfirm, Skeleton, TableProps } from "antd";
+import { Empty, Input, Popconfirm, Select, Skeleton, TableProps } from "antd";
 import { Trash2 } from "lucide-react";
 import moment from "moment";
+import { useSearchParams } from "next/navigation";
+import BusinessVisibilityCard from "./BusinessVisibilityCard";
 import {
+  AppVisibilityCell,
   NameCell,
   OwnerCell,
   StatusText,
@@ -22,9 +27,31 @@ import {
   useListParams,
 } from "./shared";
 
+// Filter by whether the owner has an active subscription (URL param `owner`).
+const OWNER_OPTIONS = [
+  { value: "all", label: "All owners" },
+  { value: "active", label: "Active owners" },
+  { value: "inactive", label: "Inactive owners" },
+];
+
 export default function BusinessesTable() {
+  const searchParams = useSearchParams();
+  const updateParams = useUpdateSearchParams();
   const { page, limit, queryParams, searchValue, setSearchValue } = useListParams();
-  const { data, isLoading, isFetching, refetch } = useGetAdminBusinessesQuery(queryParams);
+
+  // The visibility endpoint, the owner filter and the "In app" column ship
+  // together in the backend, so they only show once the endpoint answers.
+  const { data: visibility } = useGetBusinessVisibilityQuery();
+  const ownerFilterAvailable = Boolean(visibility?.data);
+  const ownerParam = searchParams.get("owner");
+  const ownerState =
+    ownerFilterAvailable && (ownerParam === "active" || ownerParam === "inactive")
+      ? ownerParam
+      : null;
+
+  const { data, isLoading, isFetching, refetch } = useGetAdminBusinessesQuery(
+    ownerState ? { ...queryParams, ownerState } : queryParams,
+  );
   const [deleteBusiness, { isLoading: isDeleting }] = useDeleteAdminBusinessMutation();
   const { items, meta } = readList<TAdminBusiness>(data, page, limit);
 
@@ -95,6 +122,18 @@ export default function BusinessesTable() {
       dataIndex: "status",
       render: (status?: string) => <StatusText status={status} />,
     },
+    // Shown once the backend reports app visibility (it ships with the switch).
+    ...(ownerFilterAvailable
+      ? [
+          {
+            title: "In app",
+            dataIndex: "visibleInApp",
+            render: (_text: unknown, record: TAdminBusiness) => (
+              <AppVisibilityCell business={record} />
+            ),
+          },
+        ]
+      : []),
     {
       title: "Created",
       dataIndex: "createdAt",
@@ -148,44 +187,60 @@ export default function BusinessesTable() {
   ];
 
   return (
-    <div className='border border-[#FFFFFF33]/[0.2] rounded-t-xl'>
-      <div className='flex flex-col lg:flex-row lg:items-center justify-between py-2 px-2 gap-3'>
-        <h4 className='text-xl font-semibold text-[#cad1d6]'>All Businesses</h4>
-        <Input.Search
-          placeholder='Search business or owner'
-          size='large'
-          className='max-w-[320px]'
-          allowClear
-          value={searchValue}
-          onChange={(e) => setSearchValue(e.target.value)}
-          onSearch={(value) => setSearchValue(value)}
-        />
+    <div className='space-y-4'>
+      <BusinessVisibilityCard />
+      <div className='border border-[#FFFFFF33]/[0.2] rounded-t-xl'>
+        <div className='flex flex-col lg:flex-row lg:items-center justify-between py-2 px-2 gap-3'>
+          <h4 className='text-xl font-semibold text-[#cad1d6]'>All Businesses</h4>
+          <div className='flex flex-col sm:flex-row gap-3'>
+            {ownerFilterAvailable ? (
+              <Select
+                size='large'
+                className='min-w-[170px]'
+                value={ownerState ?? "all"}
+                onChange={(value) =>
+                  updateParams({ owner: value === "all" ? null : value, page: "1" })
+                }
+                options={OWNER_OPTIONS}
+              />
+            ) : null}
+            <Input.Search
+              placeholder='Search business or owner'
+              size='large'
+              className='max-w-[320px]'
+              allowClear
+              value={searchValue}
+              onChange={(e) => setSearchValue(e.target.value)}
+              onSearch={(value) => setSearchValue(value)}
+            />
+          </div>
+        </div>
+        {isLoading ? (
+          <div className='p-4 space-y-3'>
+            {[1, 2, 3, 4, 5].map((item) => (
+              <Skeleton key={item} active avatar paragraph={{ rows: 1 }} />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          <div className='py-10'>
+            <Empty description='No businesses found' />
+          </div>
+        ) : (
+          <>
+            <DataTable
+              columns={columns}
+              data={items.map((item) => ({ ...item, id: item._id }))}
+              loading={isFetching}
+              pagination={false}
+            />
+            {meta.total > 0 && (
+              <div className='px-2 pb-3'>
+                <PaginationSection total={meta.total} current={meta.page} pageSize={meta.limit} />
+              </div>
+            )}
+          </>
+        )}
       </div>
-      {isLoading ? (
-        <div className='p-4 space-y-3'>
-          {[1, 2, 3, 4, 5].map((item) => (
-            <Skeleton key={item} active avatar paragraph={{ rows: 1 }} />
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <div className='py-10'>
-          <Empty description='No businesses found' />
-        </div>
-      ) : (
-        <>
-          <DataTable
-            columns={columns}
-            data={items.map((item) => ({ ...item, id: item._id }))}
-            loading={isFetching}
-            pagination={false}
-          />
-          {meta.total > 0 && (
-            <div className='px-2 pb-3'>
-              <PaginationSection total={meta.total} current={meta.page} pageSize={meta.limit} />
-            </div>
-          )}
-        </>
-      )}
     </div>
   );
 }

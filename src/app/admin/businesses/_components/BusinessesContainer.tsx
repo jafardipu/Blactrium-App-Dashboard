@@ -25,6 +25,7 @@ export default function BusinessesContainer() {
           tab: key === "businesses" ? null : key,
           page: "1",
           search: null,
+          owner: null,
         })
       }
       items={TABS.map((tab) => ({

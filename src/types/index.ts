@@ -778,6 +778,37 @@ export type TAdminBusiness = {
   shopCount?: number;
   productCount?: number;
   createdAt?: string;
+  /** Whether the app shows this business right now. */
+  visibleInApp?: boolean;
+  /** Why the owner counts as inactive; null when the owner has an active subscription. */
+  ownerInactiveReason?: TOwnerInactiveReason | null;
+};
+
+/**
+ * Why a business owner counts as inactive for app visibility:
+ * no subscription bought, subscription expired, or the account was blocked,
+ * deleted or is missing.
+ */
+export type TOwnerInactiveReason =
+  | "no_subscription"
+  | "subscription_expired"
+  | "blocked"
+  | "deleted"
+  | "missing";
+
+/** GET /admin/business-visibility */
+export type TBusinessVisibility = {
+  /** When true, the app hides businesses whose owner is inactive. Off by default. */
+  hideInactiveOwners: boolean;
+  updatedAt?: string | null;
+  counts?: {
+    /** Business profiles that are not deleted. */
+    total: number;
+    /** Of those, how many have an inactive owner. */
+    ownerInactive: number;
+    /** Of those, how many the app hides right now. */
+    hidden: number;
+  };
 };
 
 /** Row from GET /admin/shops. */

@@ -1,3 +1,4 @@
+import { TBusinessVisibility } from "@/types";
 import { tagTypes } from "../tagTypes";
 import { baseApi } from "./baseApi";
 
@@ -20,12 +21,33 @@ const businessesApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [
         tagTypes.businesses,
+        tagTypes.businessVisibility,
         tagTypes.shops,
         tagTypes.products,
         tagTypes.dashboard,
         tagTypes.users,
         tagTypes.user,
       ],
+    }),
+    // App-wide switch: hide businesses whose owner is inactive (off by default).
+    getBusinessVisibility: builder.query<{ data?: TBusinessVisibility }, void>({
+      query: () => ({
+        url: "/admin/business-visibility",
+        method: "GET",
+      }),
+      providesTags: [tagTypes.businessVisibility],
+    }),
+    updateBusinessVisibility: builder.mutation<
+      { data?: TBusinessVisibility; message?: string },
+      { hideInactiveOwners: boolean }
+    >({
+      query: (body) => ({
+        url: "/admin/business-visibility",
+        method: "PATCH",
+        body,
+      }),
+      // Every row's "In app" value follows the switch.
+      invalidatesTags: [tagTypes.businessVisibility, tagTypes.businesses],
     }),
     getAdminShops: builder.query({
       query: (params) => ({
@@ -53,6 +75,8 @@ const businessesApi = baseApi.injectEndpoints({
 export const {
   useGetAdminBusinessesQuery,
   useDeleteAdminBusinessMutation,
+  useGetBusinessVisibilityQuery,
+  useUpdateBusinessVisibilityMutation,
   useGetAdminShopsQuery,
   useDeleteAdminShopMutation,
 } = businessesApi;
