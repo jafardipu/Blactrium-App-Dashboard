@@ -35,6 +35,22 @@ const usersApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [tagTypes.users, tagTypes.user, tagTypes.dashboard],
     }),
+    // Re-read this account's subscription from RevenueCat now, instead of
+    // waiting for a webhook. Its status can change everywhere: user lists,
+    // the Deactivated tab, dashboard counts and business visibility.
+    refreshUserSubscription: builder.mutation<{ message?: string }, string>({
+      query: (id) => ({
+        url: `/admin/users/${id}/subscription/refresh`,
+        method: "POST",
+      }),
+      invalidatesTags: [
+        tagTypes.users,
+        tagTypes.user,
+        tagTypes.dashboard,
+        tagTypes.businesses,
+        tagTypes.businessVisibility,
+      ],
+    }),
     deleteUser: builder.mutation({
       query: (id: string) => ({
         url: `/admin/users/${id}`,
@@ -50,5 +66,6 @@ export const {
   useGetUserByIdQuery,
   useGetExpiredSubscriptionAccountsQuery,
   useUpdateUserStatusMutation,
+  useRefreshUserSubscriptionMutation,
   useDeleteUserMutation,
 } = usersApi;

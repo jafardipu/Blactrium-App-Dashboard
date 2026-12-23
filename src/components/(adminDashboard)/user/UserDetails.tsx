@@ -2,13 +2,19 @@
 
 import { cn } from "@/lib/utils";
 import { TAdminUserDetails } from "@/types";
-import { Empty, Image, Modal, Skeleton } from "antd";
+import { Button, Empty, Image, Modal, Skeleton, Tooltip } from "antd";
+import { RefreshCw } from "lucide-react";
 import moment from "moment";
+import { toast } from "sonner";
 import { ReactNode, useEffect, useState } from "react";
 import { RiCloseLargeLine } from "react-icons/ri";
 import UserAvatar from "@/components/shared/UserAvatar";
 import CopyableId from "@/components/shared/CopyableId";
-import { useGetUserByIdQuery } from "@/redux/api/usersApi";
+import {
+  useGetUserByIdQuery,
+  useRefreshUserSubscriptionMutation,
+} from "@/redux/api/usersApi";
+import { handleApiError } from "@/utils/handleApiError";
 import SubscriptionStatusTag from "@/components/shared/SubscriptionStatusTag";
 import AccountStatus from "@/components/shared/AccountStatus";
 
@@ -42,6 +48,16 @@ const DetailRow = ({
   </div>
 );
 
+const STORE_LABELS: Record<string, string> = {
+  app_store: "App Store",
+  mac_app_store: "App Store",
+  play_store: "Google Play",
+  promotional: "RevenueCat grant (free)",
+  stripe: "Stripe",
+  rc_billing: "RevenueCat Billing",
+  amazon: "Amazon",
+};
+
 const UserDetails = ({ open, setOpen, userId }: TPropsType) => {
   const [avatarError, setAvatarError] = useState(false);
   const { data, isLoading, isFetching, isError } = useGetUserByIdQuery(userId as string, {
@@ -62,6 +78,32 @@ const UserDetails = ({ open, setOpen, userId }: TPropsType) => {
   const deactivatedAt = user?.deactivatedAt
     ? moment(user.deactivatedAt).format("LL")
     : null;
+
+  // The backend sends subscriptionLastCheckedAt (null if never) together with
+  // the re-check endpoint, so the button only shows once that is live.
+  const canRecheck = user ? user.subscriptionLastCheckedAt !== undefined : false;
+  const lastCheckedAt = user?.subscriptionLastCheckedAt
+    ? moment(user.subscriptionLastCheckedAt)
+    : null;
+  const [refreshSubscription, { isLoading: isRechecking }] =
+    useRefreshUserSubscriptionMutation();
+
+  const handleRecheck = async () => {
+    if (!userId) return;
+    try {
+      const res = await refreshSubscription(userId).unwrap();
+      toast.success(res?.message || "Subscription re-checked with RevenueCat");
+    } catch (error) {
+      handleApiError(error);
+    }
+  };
+
+  const storeLabel = subscription?.store
+    ? STORE_LABELS[subscription.store] ?? subscription.store
+    : subscription?.platform || null;
+  const sourceLabel = subscription?.isSandbox
+    ? `${storeLabel ? `${storeLabel} · ` : ""}Sandbox (test purchase)`
+    : storeLabel;
 
   useEffect(() => {
     setAvatarError(false);
@@ -296,8 +338,34 @@ const UserDetails = ({ open, setOpen, userId }: TPropsType) => {
                 </>
               ) : null}
 
-              <div className='px-2 pt-4 pb-2'>
-                <h3 className='text-lg font-semibold text-[#cad1d6]'>Subscription</h3>
+              <div className='px-2 pt-4 pb-2 flex items-start justify-between gap-3'>
+                <div>
+                  <h3 className='text-lg font-semibold text-[#cad1d6]'>Subscription</h3>
+                  {canRecheck ? (
+                    <p className='text-xs text-[#93A4B0]'>
+                      Last checked with RevenueCat:{" "}
+                      {lastCheckedAt ? (
+                        <Tooltip title={lastCheckedAt.format("LLL")}>
+                          <span>{lastCheckedAt.fromNow()}</span>
+                        </Tooltip>
+                      ) : (
+                        "never"
+                      )}
+                    </p>
+                  ) : null}
+                </div>
+                {canRecheck ? (
+                  <Tooltip title='Ask RevenueCat for this account’s current subscription now, instead of waiting for its next update.'>
+                    <Button
+                      size='small'
+                      icon={<RefreshCw size={14} />}
+                      loading={isRechecking}
+                      onClick={handleRecheck}
+                    >
+                      Re-check
+                    </Button>
+                  </Tooltip>
+                ) : null}
               </div>
 
               {!subscription ? (
@@ -330,8 +398,11 @@ const UserDetails = ({ open, setOpen, userId }: TPropsType) => {
                   />
                   <DetailRow
                     label='Platform'
-                    value={subscription.platform || "N/A"}
-                    valueClassName='capitalize'
+                    value={sourceLabel || "N/A"}
+                    valueClassName={cn(
+                      !subscription.store && "capitalize",
+                      subscription.isSandbox && "text-[#FFA36E]",
+                    )}
                   />
                   <DetailRow
                     label='Trial'

@@ -555,6 +555,10 @@ export type TAdminUserSubscription = {
   purchasedAt?: string | null;
   expiresAt?: string | null;
   maxBusinessAllowed?: number | null;
+  /** Where it came from: app_store, play_store, promotional (RevenueCat grant), stripe, ... */
+  store?: string | null;
+  /** A sandbox / test-store purchase, not a real payment. */
+  isSandbox?: boolean | null;
 };
 
 /** Row from GET /admin/subscriptions/expired and dashboard `expiredSubscriptionAccounts`. */
@@ -705,6 +709,11 @@ export type TAdminUserDetails = {
   subscriptionStatus?: TAdminSubscriptionStatus | string | null;
   planTier?: string | null;
   subscriptionExpiresAt?: string | null;
+  /**
+   * When the backend last re-checked this account with RevenueCat; null if never.
+   * Its presence means POST /admin/users/:id/subscription/refresh is available.
+   */
+  subscriptionLastCheckedAt?: string | null;
   deactivationReason?: "subscription_expired" | string | null;
   deactivatedAt?: string | null;
   country?: {
